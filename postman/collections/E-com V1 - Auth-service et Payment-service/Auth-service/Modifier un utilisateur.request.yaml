@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{authBaseUrl}}/api/users/{{userId}}"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "firstName": "Rim modifiée",
+      "lastName": "Test",
+      "email": "{{userEmail}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      pm.test("Le nouveau prénom est renvoyé", () => pm.expect(pm.response.json().firstName).to.equal("Rim modifiée"));
+    language: text/javascript
+order: 6000

@@ -1,0 +1,44 @@
+{
+  "info": {"name": "Auth - Inscription et connexion JWT", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
+  "variable": [
+    {"key": "authBaseUrl", "value": "http://localhost:8081"},
+    {"key": "email", "value": ""},
+    {"key": "password", "value": "Demo-V6-2026!"},
+    {"key": "accessToken", "value": ""}
+  ],
+  "item": [
+    {
+      "name": "1 - Inscription",
+      "event": [
+        {"listen": "prerequest", "script": {"type": "text/javascript", "exec": ["pm.collectionVariables.set('email', 'auth-' + pm.variables.replaceIn('{{$guid}}') + '@example.com');"]}},
+        {"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Compte créé', () => pm.response.to.have.status(201));", "pm.test('Mot de passe absent', () => { pm.expect(pm.response.json()).not.to.have.property('passwordHash'); });"]}}
+      ],
+      "request": {"method": "POST", "url": "{{authBaseUrl}}/api/users", "header": [{"key":"Content-Type","value":"application/json"}], "body": {"mode":"raw","raw":"{\"firstName\":\"Rim\",\"lastName\":\"Sakine\",\"email\":\"{{email}}\",\"password\":\"{{password}}\"}","options":{"raw":{"language":"json"}}}}
+    },
+    {
+      "name": "2 - Connexion",
+      "event": [{"listen":"test","script":{"type":"text/javascript","exec":["pm.test('Connexion réussie', () => pm.response.to.have.status(200));", "if (pm.response.code === 200) pm.collectionVariables.set('accessToken', pm.response.json().accessToken);"]}}],
+      "request": {"method":"POST","url":"{{authBaseUrl}}/api/auth/login","header":[{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"email\":\"{{email}}\",\"password\":\"{{password}}\"}","options":{"raw":{"language":"json"}}}}
+    },
+    {
+      "name": "3 - Mon profil avec JWT",
+      "event": [{"listen":"test","script":{"type":"text/javascript","exec":["pm.test('Profil accessible', () => pm.response.to.have.status(200));", "pm.test('Bon compte', () => pm.expect(pm.response.json().email).to.eql(pm.collectionVariables.get('email')));"]}}],
+      "request":{"method":"GET","url":"{{authBaseUrl}}/api/auth/me","header":[{"key":"Authorization","value":"Bearer {{accessToken}}"}]}
+    },
+    {
+      "name": "4 - Profil sans JWT : refus attendu",
+      "event": [{"listen":"test","script":{"type":"text/javascript","exec":["pm.test('Non authentifié', () => pm.response.to.have.status(401));"]}}],
+      "request":{"method":"GET","url":"{{authBaseUrl}}/api/auth/me"}
+    },
+    {
+      "name": "5 - Liste réservée ADMIN : refus USER attendu",
+      "event": [{"listen":"test","script":{"type":"text/javascript","exec":["pm.test('Accès administrateur refusé', () => pm.response.to.have.status(403));"]}}],
+      "request":{"method":"GET","url":"{{authBaseUrl}}/api/users","header":[{"key":"Authorization","value":"Bearer {{accessToken}}"}]}
+    },
+    {
+      "name": "6 - Mauvais mot de passe : refus attendu",
+      "event": [{"listen":"test","script":{"type":"text/javascript","exec":["pm.test('Connexion refusée', () => pm.response.to.have.status(401));"]}}],
+      "request":{"method":"POST","url":"{{authBaseUrl}}/api/auth/login","header":[{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"email\":\"{{email}}\",\"password\":\"incorrect\"}","options":{"raw":{"language":"json"}}}}
+    }
+  ]
+}

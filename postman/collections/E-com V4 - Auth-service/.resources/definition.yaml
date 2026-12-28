@@ -1,0 +1,6 @@
+$kind: collection
+description: Exécuter dans l’ordre avec Auth-service démarré. La collection crée et supprime son propre utilisateur.
+variables:
+  authBaseUrl: http://localhost:8081
+  demoEmail: ""
+  userId: ""

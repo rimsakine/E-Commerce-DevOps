@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{productBaseUrl}}/api/products"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "name": "Laptop Pro",
+      "description": "Ordinateur de démonstration",
+      "brand": "DemoBrand",
+      "sku": "LAP-001",
+      "price": 899.90,
+      "stockQuantity": 10,
+      "status": "PUBLISHED",
+      "categoryId": {{categoryId}}
+    }
+order: 2000

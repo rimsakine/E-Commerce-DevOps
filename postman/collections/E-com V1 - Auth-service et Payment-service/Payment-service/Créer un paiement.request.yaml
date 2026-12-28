@@ -1,0 +1,29 @@
+$kind: http-request
+url: "{{paymentBaseUrl}}/api/payments"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "orderId": 42,
+      "amount": 149.9
+    }
+scripts:
+  - type: beforeRequest
+    code: pm.collectionVariables.unset("paymentId");
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 201", () => pm.response.to.have.status(201));
+      pm.test("Le paiement est créé en PENDING", () => {
+          const payment = pm.response.json();
+          pm.expect(payment.id).to.be.a("number");
+          pm.expect(payment.orderId).to.equal(42);
+          pm.expect(payment.amount).to.equal(149.90);
+          pm.expect(payment.status).to.equal("PENDING");
+          pm.collectionVariables.set("paymentId", String(payment.id));
+      });
+    language: text/javascript
+order: 1000

@@ -1,0 +1,9 @@
+$kind: collection
+name: E-com V1 | Auth-service et Payment-service
+description: Démarrer Auth-service et Payment-service avec le profil local et leurs bases PostgreSQL séparées. Exécuter chaque dossier dans l'ordre via le Collection Runner. Les requêtes de création génèrent les identifiants et les requêtes de suppression nettoient les données de test. Le mot de passe dans les requêtes Auth est une donnée fictive de test.
+variables:
+  authBaseUrl: http://localhost:8081
+  paymentBaseUrl: http://localhost:8085
+  userEmail: ""
+  userId: ""
+  paymentId: ""

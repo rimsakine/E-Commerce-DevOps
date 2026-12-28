@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{productBaseUrl}}/api/products/{{productId}}/stock/release"
+method: PATCH
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "quantity": 2
+    }
+order: 6000

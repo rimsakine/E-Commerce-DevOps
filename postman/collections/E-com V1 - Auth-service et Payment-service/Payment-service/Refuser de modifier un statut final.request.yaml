@@ -1,0 +1,16 @@
+$kind: http-request
+url: "{{paymentBaseUrl}}/api/payments/{{paymentId}}/status"
+method: PATCH
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "status": "FAILED"
+    }
+scripts:
+  - type: afterResponse
+    code: pm.test("HTTP 409", () => pm.response.to.have.status(409));
+    language: text/javascript
+order: 9000

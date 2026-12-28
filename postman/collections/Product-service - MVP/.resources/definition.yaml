@@ -1,0 +1,6 @@
+$kind: collection
+description: ""
+variables:
+  productBaseUrl: http://localhost:8086
+  categoryId: "1"
+  productId: "1"

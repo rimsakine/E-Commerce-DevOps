@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{productBaseUrl}}/api/categories"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "name": "Ordinateurs",
+      "description": "Catalogue informatique",
+      "parentId": null
+    }
+order: 1000

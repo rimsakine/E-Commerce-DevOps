@@ -1,0 +1,6 @@
+$kind: http-request
+url: "{{productBaseUrl}}/api/products?search=laptop"
+method: GET
+queryParams:
+  search: laptop
+order: 4000

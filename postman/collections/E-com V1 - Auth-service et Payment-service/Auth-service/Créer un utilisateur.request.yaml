@@ -1,0 +1,34 @@
+$kind: http-request
+url: "{{authBaseUrl}}/api/users"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "firstName": "Rim",
+      "lastName": "Test",
+      "email": "{{userEmail}}",
+      "password": "Demo-V1-2026!"
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      pm.collectionVariables.unset("userId");
+      pm.collectionVariables.set("userEmail", pm.variables.replaceIn("v1-{{$guid}}@example.test"));
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 201", () => pm.response.to.have.status(201));
+      pm.test("Utilisateur créé avec le rôle USER et sans mot de passe", () => {
+          const user = pm.response.json();
+          pm.expect(user.id).to.be.a("number");
+          pm.expect(user.email).to.equal(pm.collectionVariables.get("userEmail"));
+          pm.expect(user.roles).to.include("USER");
+          pm.expect(user).not.to.have.property("password");
+          pm.expect(user).not.to.have.property("passwordHash");
+          pm.collectionVariables.set("userId", String(user.id));
+      });
+    language: text/javascript
+order: 1000

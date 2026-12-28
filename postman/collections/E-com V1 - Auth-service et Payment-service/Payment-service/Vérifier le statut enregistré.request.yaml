@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{paymentBaseUrl}}/api/payments/{{paymentId}}"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      pm.test("Le statut enregistré reste SUCCEEDED", () => pm.expect(pm.response.json().status).to.equal("SUCCEEDED"));
+    language: text/javascript
+order: 10000

@@ -1,0 +1,8 @@
+$kind: collection
+description: Créer, consulter et annuler des commandes.
+variables:
+  orderBaseUrl: http://localhost:8084
+  customerId: "1"
+  productId: "1"
+  quantity: "2"
+  orderId: ""

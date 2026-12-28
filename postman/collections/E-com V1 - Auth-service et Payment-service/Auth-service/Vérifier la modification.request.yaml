@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{authBaseUrl}}/api/users/{{userId}}"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      pm.test("Le nouveau prénom a été enregistré", () => pm.expect(pm.response.json().firstName).to.equal("Rim modifiée"));
+    language: text/javascript
+order: 7000
