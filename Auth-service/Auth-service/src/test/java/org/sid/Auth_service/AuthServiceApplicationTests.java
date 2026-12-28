@@ -8,7 +8,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 @org.springframework.test.context.TestExecutionListeners(
         listeners = org.springframework.test.context.support.DependencyInjectionTestExecutionListener.class,
         mergeMode = org.springframework.test.context.TestExecutionListeners.MergeMode.REPLACE_DEFAULTS)
-class AuthServiceApplicationTests {
+class AuthServiceApplicationTests extends TestSecrets {
 
 	@Test
 	void contextLoads() {

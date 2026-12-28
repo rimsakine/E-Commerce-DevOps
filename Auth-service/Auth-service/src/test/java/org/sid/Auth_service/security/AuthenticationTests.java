@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import static org.junit.jupiter.api.Assertions.*;
+import org.sid.Auth_service.TestSecrets;
 import org.sid.Auth_service.entity.*;
 import org.sid.Auth_service.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,7 +24,7 @@ import tools.jackson.databind.ObjectMapper;
 @org.springframework.test.context.TestExecutionListeners(
         listeners = org.springframework.test.context.support.DependencyInjectionTestExecutionListener.class,
         mergeMode = org.springframework.test.context.TestExecutionListeners.MergeMode.REPLACE_DEFAULTS)
-class AuthenticationTests {
+class AuthenticationTests extends TestSecrets {
     @LocalServerPort int port;
     @Autowired UserRepository users;
     @Autowired RoleRepository roles;
@@ -109,10 +110,10 @@ class AuthenticationTests {
         grantAdmin(Long.valueOf(id), admin.getId());
         assertEquals(200, request("GET", "/api/users", null, login(email)).statusCode());
         var internal = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/users/" + id + "/summary"))
-                .header("X-Internal-Token", "test-internal-token-for-security-tests").GET().build();
+                .header("X-Internal-Token", INTERNAL_TOKEN).GET().build();
         assertEquals(200, http.send(internal, HttpResponse.BodyHandlers.ofString()).statusCode());
         var forbidden = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/users"))
-                .header("X-Internal-Token", "test-internal-token-for-security-tests").GET().build();
+                .header("X-Internal-Token", INTERNAL_TOKEN).GET().build();
         assertEquals(401, http.send(forbidden, HttpResponse.BodyHandlers.ofString()).statusCode());
         var wrong = HttpRequest.newBuilder(internal.uri()).header("X-Internal-Token", "wrong").GET().build();
         assertEquals(401, http.send(wrong, HttpResponse.BodyHandlers.ofString()).statusCode());
