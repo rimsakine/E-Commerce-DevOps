@@ -1,0 +1,2 @@
+# Test-only JWT fixture removed in the auth fix. Only this initial commit and line.
+e4fae9e4b17c857fe803727f47f578fc887426c2:Auth-service/Auth-service/src/test/resources/application-test.properties:generic-api-key:9
