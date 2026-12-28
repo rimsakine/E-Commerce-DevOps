@@ -1,0 +1,66 @@
+# Test local isolé. Les bases et les files sont éphémères.
+x-db: &db
+  image: postgres:16
+  tmpfs:
+    - /var/lib/postgresql/data
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+    interval: 3s
+    timeout: 5s
+    retries: 30
+
+x-common: &common
+  SPRING_CLOUD_CONFIG_ENABLED: "false"
+  EUREKA_CLIENT_ENABLED: "false"
+  SPRING_JPA_HIBERNATE_DDL_AUTO: create
+  RABBITMQ_HOST: broker
+  RABBITMQ_USERNAME: smoke
+  RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?required}
+  JAVA_TOOL_OPTIONS: -Xmx320m
+
+services:
+  order-db:
+    <<: *db
+    environment:
+      POSTGRES_USER: order_user
+      POSTGRES_DB: order_db
+      POSTGRES_PASSWORD: ${ORDER_DB_PASSWORD:?required}
+  payment-db:
+    <<: *db
+    environment:
+      POSTGRES_USER: payment_app
+      POSTGRES_DB: paymentdb
+      POSTGRES_PASSWORD: ${PAYMENT_DB_PASSWORD:?required}
+  broker:
+    image: rabbitmq:4-management
+    environment:
+      RABBITMQ_DEFAULT_USER: smoke
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?required}
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 8s
+      timeout: 15s
+      retries: 20
+  orders:
+    image: ecom-order:dev
+    build: ./Order-service/Order-service
+    depends_on:
+      order-db: {condition: service_healthy}
+      broker: {condition: service_healthy}
+    ports: ["127.0.0.1::8089"]
+    environment:
+      <<: *common
+      ORDER_DB_URL: jdbc:postgresql://order-db:5432/order_db
+      ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD:?required}
+  payments:
+    image: ecom-payment:dev
+    build: ./Payment-service/Payment-service
+    depends_on:
+      payment-db: {condition: service_healthy}
+      broker: {condition: service_healthy}
+    ports: ["127.0.0.1::8085"]
+    environment:
+      <<: *common
+      PAYMENT_DB_URL: jdbc:postgresql://payment-db:5432/paymentdb
+      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?required}
+      ORDER_SERVICE_URL: http://orders:8089
