@@ -1,0 +1,196 @@
+name: novastore-local
+x-java: &java
+  JAVA_TOOL_OPTIONS: "-XX:TieredStopAtLevel=1 -XX:ActiveProcessorCount=2 -XX:+UseSerialGC -Xms32m -Xmx176m -Xss512k"
+  SPRING_JMX_ENABLED: "false"
+  MANAGEMENT_HEALTH_DISKSPACE_ENABLED: "true"
+  SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "4"
+  EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+  EUREKA_SERVER_URL: http://discovery:8761/eureka/
+  EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery:8761/eureka/
+  CONFIG_SERVER_URL: http://config:8888
+x-rabbit: &rabbit
+  RABBITMQ_HOST: broker
+  RABBITMQ_USERNAME: novastore
+  RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?initialiser .env}
+x-health: &health
+  interval: 20s
+  timeout: 8s
+  retries: 12
+  start_period: 300s
+  start_interval: 8s
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?initialiser .env}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?initialiser .env}
+      ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD:?initialiser .env}
+      PRODUCT_DB_PASSWORD: ${PRODUCT_DB_PASSWORD:?initialiser .env}
+      CART_DB_PASSWORD: ${CART_DB_PASSWORD:?initialiser .env}
+      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?initialiser .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      <<: *health
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+  broker:
+    image: rabbitmq:4-management
+    hostname: broker
+    environment:
+      RABBITMQ_DEFAULT_USER: novastore
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?initialiser .env}
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+S 2:2"
+    volumes: [rabbitdata:/var/lib/rabbitmq]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "gosu", "rabbitmq", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 60s
+  config:
+    image: ecom-config:dev
+    build: ./Config-service/Config-service
+    environment:
+      <<: *java
+      EUREKA_CLIENT_ENABLED: "false"
+      SPRING_PROFILES_ACTIVE: native
+      SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCH_LOCATIONS: file:/config-repo/
+      SPRING_CLOUD_CONFIG_SERVER_GIT_CLONE_ON_START: "false"
+    volumes: ["./docker/config:/config-repo:ro"]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8888/actuator/health"]
+  discovery:
+    image: ecom-discovery:dev
+    build: ./Discovery-service/Discovery-service
+    depends_on:
+      config: {condition: service_healthy}
+    environment:
+      <<: *java
+      EUREKA_INSTANCE_HOSTNAME: discovery
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8761/actuator/health"]
+  auth:
+    image: ecom-auth:dev
+    build: ./Auth-service/Auth-service
+    depends_on:
+      discovery: {condition: service_healthy}
+      db: {condition: service_healthy}
+      broker: {condition: service_healthy}
+    environment:
+      <<: [*java, *rabbit]
+      AUTH_DB_URL: jdbc:postgresql://db:5432/authdb
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?initialiser .env}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      AUTH_INTERNAL_TOKEN: ${AUTH_INTERNAL_TOKEN:?initialiser .env}
+      JWT_SECRET: ${JWT_SECRET:?initialiser .env}
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/actuator/health"]
+  product:
+    image: ecom-product:dev
+    build: ./Product-service/Product-service
+    depends_on:
+      discovery: {condition: service_healthy}
+      db: {condition: service_healthy}
+    environment:
+      <<: *java
+      PRODUCT_DB_URL: jdbc:postgresql://db:5432/productdb
+      PRODUCT_DB_PASSWORD: ${PRODUCT_DB_PASSWORD:?initialiser .env}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8088/actuator/health"]
+  cart:
+    image: ecom-cart:dev
+    build: ./Cart-service/Cart-service
+    depends_on:
+      discovery: {condition: service_healthy}
+      db: {condition: service_healthy}
+    environment:
+      <<: *java
+      CART_DB_URL: jdbc:postgresql://db:5432/cartdb
+      CART_DB_PASSWORD: ${CART_DB_PASSWORD:?initialiser .env}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      AUTH_INTERNAL_TOKEN: ${AUTH_INTERNAL_TOKEN:?initialiser .env}
+      AUTH_SERVICE_URL: http://auth:8081
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8082/actuator/health"]
+  order:
+    image: ecom-order:dev
+    build: ./Order-service/Order-service
+    depends_on:
+      discovery: {condition: service_healthy}
+      db: {condition: service_healthy}
+      broker: {condition: service_healthy}
+    environment:
+      <<: [*java, *rabbit]
+      ORDER_DB_URL: jdbc:postgresql://db:5432/order_db
+      ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD:?initialiser .env}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      AUTH_INTERNAL_TOKEN: ${AUTH_INTERNAL_TOKEN:?initialiser .env}
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8089/actuator/health"]
+  payment:
+    image: ecom-payment:dev
+    build: ./Payment-service/Payment-service
+    depends_on:
+      discovery: {condition: service_healthy}
+      db: {condition: service_healthy}
+      broker: {condition: service_healthy}
+    environment:
+      <<: [*java, *rabbit]
+      PAYMENT_DB_URL: jdbc:postgresql://db:5432/paymentdb
+      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?initialiser .env}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      ORDER_SERVICE_URL: http://order:8089
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8085/actuator/health"]
+  notification:
+    image: ecom-notification:dev
+    build: ./Notification-service/Notification-service
+    depends_on:
+      discovery: {condition: service_healthy}
+      broker: {condition: service_healthy}
+    environment:
+      <<: [*java, *rabbit]
+      AUTH_INTERNAL_TOKEN: ${AUTH_INTERNAL_TOKEN:?initialiser .env}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?initialiser .env}
+      NOTIFICATION_DB_URL: jdbc:h2:file:/app/data/notification-db
+      NOTIFICATION_MAIL_ENABLED: "false"
+      NOTIFICATION_MAIL_FROM: demo@example.invalid
+      NOTIFICATION_MAIL_TO: test@example.invalid
+      SMTP_USERNAME: disabled
+      SMTP_PASSWORD: disabled
+      MANAGEMENT_HEALTH_MAIL_ENABLED: "false"
+    volumes: [notifications:/app/data]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8083/actuator/health"]
+  gateway:
+    image: ecom-gateway:dev
+    build: ./Gateway-service/Gateway-service
+    depends_on:
+      discovery: {condition: service_healthy}
+    environment:
+      <<: *java
+      SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_DISCOVERY_LOCATOR_ENABLED: "false"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8087/actuator/health"]
+  frontend:
+    image: ecom-frontend:dev
+    build: ./frontend
+    ports: ["127.0.0.1:${WEB_PORT:-4200}:8080"]
+    depends_on:
+      gateway: {condition: service_healthy}
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+volumes:
+  pgdata:
+  rabbitdata:
+  notifications:

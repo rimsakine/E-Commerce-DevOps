@@ -1,0 +1,6 @@
+**
+!nginx.conf
+!dist/
+!dist/novastore-auth/
+!dist/novastore-auth/browser/
+!dist/novastore-auth/browser/**
