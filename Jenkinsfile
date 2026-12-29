@@ -12,6 +12,9 @@ pipeline {
         PATH = "${env.JDK17_HOME}/bin:${env.PATH}"
         JAVA_TOOL_OPTIONS = '-XX:ActiveProcessorCount=2 -XX:TieredStopAtLevel=1'
     }
+triggers {
+    pollSCM('H/2 * * * *')
+}
 
     stages {
         stage('Check Environment') {
