@@ -1,71 +1,70 @@
 pipeline {
-
-    agent {
-        label 'ecommerce-agent'
-    }
+    agent { label 'ecommerce-agent' }
 
     options {
         disableConcurrentBuilds()
-        timeout(time: 30, unit: 'MINUTES')
+        timeout(time: 90, unit: 'MINUTES')
+    }
+
+    environment {
+        CI = 'true'
+        JAVA_HOME = "${env.JDK17_HOME}"
+        PATH = "${env.JDK17_HOME}/bin:${env.PATH}"
+        JAVA_TOOL_OPTIONS = '-XX:ActiveProcessorCount=2 -XX:TieredStopAtLevel=1'
     }
 
     stages {
-
-        stage('Welcome') {
-            steps {
-                echo 'Bienvenue dans E-Commerce DevOps CI'
-                echo 'Demarrage du pipeline Jenkins'
-            }
-        }
-
         stage('Check Environment') {
             steps {
                 sh '''
-                    echo "=== Git ==="
                     git --version
-
-                    echo "=== Java ==="
                     java -version
-
-                    echo "=== Maven avec Java 17 ==="
-                    JAVA_HOME="$JDK17_HOME" mvn -version
-
-                    echo "=== Node.js ==="
+                    mvn -version
                     node --version
-
-                    echo "=== npm ==="
                     npm --version
+                    test -f frontend/package-lock.json
                 '''
             }
         }
 
-        stage('Check Project Structure') {
+        stage('Backend') {
             steps {
-                sh '''
-                    pwd
-                    ls -la
+                script {
+                    // Un seul service à la fois pour limiter la mémoire utilisée.
+                    for (def name in ['Config', 'Discovery', 'Gateway', 'Auth', 'Product',
+                                      'Cart', 'Order', 'Payment', 'Notification']) {
+                        stage("${name}-service") {
+                            catchError(buildResult: 'FAILURE', stageResult: 'FAILURE', catchInterruptions: false) {
+                                dir("${name}-service/${name}-service") {
+                                    try {
+                                        sh 'mvn -B -ntp clean verify -DfailIfNoTests=true'
+                                    } finally {
+                                        junit testResults: 'target/surefire-reports/TEST-*.xml',
+                                              allowEmptyResults: true
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
-                    test -f Auth-service/Auth-service/pom.xml
-                    test -f Product-service/Product-service/pom.xml
-                    test -f frontend/package.json
-
-                    echo "Structure du projet validee"
-                '''
+        stage('Angular') {
+            steps {
+                dir('frontend') {
+                    sh '''
+                        npm ci --no-audit --no-fund
+                        npm run build
+                        test -s dist/novastore-auth/browser/index.html
+                    '''
+                }
             }
         }
     }
 
     post {
-        success {
-            echo 'Pipeline execute avec succes'
-        }
-
-        failure {
-            echo 'Echec du pipeline'
-        }
-
-        always {
-            echo 'Fin du pipeline CI'
-        }
+        success { echo 'Les neuf services et Angular ont été compilés avec succès.' }
+        failure { echo 'Consulter les étapes en échec et les rapports JUnit.' }
     }
 }
