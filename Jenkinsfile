@@ -37,7 +37,7 @@ pipeline {
                             catchError(buildResult: 'FAILURE', stageResult: 'FAILURE', catchInterruptions: false) {
                                 dir("${name}-service/${name}-service") {
                                     try {
-                                        sh 'mvn -B -ntp clean verify -DfailIfNoTests=true'
+                                        sh 'mvn -B -U -ntp clean verify -DfailIfNoTests=true'
                                     } finally {
                                         junit testResults: 'target/surefire-reports/TEST-*.xml',
                                               allowEmptyResults: true
@@ -54,7 +54,7 @@ pipeline {
             steps {
                 dir('frontend') {
                     sh '''
-                        npm ci --no-audit --no-fund
+                        npm ci --no-audit --no-fund --prefer-offline --maxsockets=4 --fetch-retries=4
                         npm run build
                         test -s dist/novastore-auth/browser/index.html
                     '''
